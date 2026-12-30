@@ -1,8 +1,8 @@
 # iCloud Passwords+
 
-A patch for Apple's **iCloud Passwords** extension for Brave and other Chromium browsers. It gives the extension a native-feeling popup, suggests strong passwords without opening the Passwords app, and fixes a set of bugs.
+**A better iCloud Passwords experience for Chrome, Brave and Edge on Mac.**
 
-This repository does **not** contain Apple's code. `build.mjs` downloads the official extension from the Chrome Web Store, applies the changes in [`patches/`](patches/) and [`overlay/`](overlay/), and writes the result to `dist/`. The build keeps Apple's extension ID, so macOS's built-in password helper accepts it like the store version.
+Choose a saved account right where you sign in. If a site asks for your email first and your password on the next screen, iCloud Passwords+ follows along.
 
 <p>
   <img src="docs/popup-light.png" width="300" alt="Popup with saved accounts, Use Strong Password and the generated-password safety net">
@@ -13,78 +13,41 @@ This repository does **not** contain Apple's code. `build.mjs` downloads the off
   <img src="docs/verification-code.png" width="300" alt="Verification code entry">
 </p>
 
-## What changes
+## Everyday sign-ins
 
-**Native look on macOS and Windows**
-- Popup, in-page list and settings follow the system: on macOS the system font, accent-filled menu selection and focus ring; on Windows 11 Segoe UI, Fluent surfaces, a subtle selection with an accent pill, and underlined text boxes.
-- Windows contrast themes and reduced-motion are respected.
-- Texts that say "Chrome" name the browser you are actually using (Brave, Microsoft Edge…).
+- **Find the right account.** See the username and website together in a dropdown that matches your Mac’s light or dark appearance.
+- **Pick up where you left off.** Click back into a field to reopen suggestions, even when a site replaces its sign-in form.
+- **Create strong passwords.** Generate a password locally and fill both password fields when you sign up.
+- **Manage verification codes.** Dismiss suggestions when they get in the way. They return when you reload the page.
 
-**AI agents**
-- Claude, Codex and other agents can sign you in with your saved logins without ever seeing a password. See [AI agents](#ai-agents-mcp-and-cli).
+## Privacy and control
 
-**Popup**
-- Restyled as a native light/dark bubble: system font, settings button, no fake title bar or close button. Rows match the in-page list.
-- The popup re-rendered whenever it regained focus, which wiped a half-typed code and made the list flicker. It no longer does.
-- Every iframe on the page raced to overwrite the popup. It now picks one frame: the top frame first, then the most relevant form.
-- Pressing Enter with nothing selected closed the popup. It no longer does.
-- Closing the popup (for example, to read the code on your Mac) no longer cancels the pending code.
-- A wrong code now says so, and a new code is sent automatically.
-- Removed the "Open This Page in Safari" rows.
+You can use everyday autofill without installing the AI bridge or the automatic pairing helper. The extension keeps the last password generated for each site in session memory until you quit the browser.
 
-**Strong passwords, without the Passwords app**
-- On sign-up and change-password fields, the in-page list and the popup offer **Use Strong Password**. They show the password before you pick it, and that's the one that gets filled.
-- Passwords are generated locally with `crypto.getRandomValues` in Safari's format (`xxxxxx-xxxxxx-xxxxxx`, about 71 bits). When the site's [`passwordrules`](https://developer.apple.com/password-rules/) or `maxlength` don't allow that format, a compliant password is generated instead.
-- The password and confirm fields are filled through Apple's own fill path. The extension's existing save-on-submit flow then stores the password in iCloud Keychain.
-- The last generated password for each site stays in session memory until the browser quits. The popup shows it blurred with a **Copy** button, in case a site's submit isn't detected.
-- It's only offered once the extension is paired, so it never generates a password that can't be saved.
+**Optional AI sign-in.** The bridge lets compatible tools request a login without asking you to paste your password into a chat. Once installed, it allows fills by default without asking each time. It can submit logins and fill verification codes. Software running as your user can request fills, and anything controlling the page may read filled values. Leave the bridge uninstalled if you want to approve each sign-in yourself.
 
-**In-page list and bug fixes**
-- Opaque native dropdown instead of the translucent macOS panel. The dark-mode colors now update correctly when the theme changes.
-- Placed like Safari's AutoFill menu: as wide as the field (up to 440 px), just below it, above it when there's more room there, and always inside the window. Apple's list was as narrow as its longest name and could run off the bottom or right edge.
-- Each account shows a key, the username and the website on its own line. The selected row uses the macOS highlight, and the header stays put while a long list scrolls.
-- The list showed once and never again on pages that replace their field when you click it (x.com, Roblox), and on any page with a second login form. Fixed.
-- On pages whose fields sit in a shadow root (Reddit), the list stayed open over the password field after you clicked away, and typing didn't narrow it. Fixed.
-- Sign-up forms with a single password field and fields for your name or birthday (Facebook) were read as logins, so they offered your accounts instead of a strong password. Fixed.
-- Usernames containing `&`, `#` or `%` broke the list. Fixed.
-- Apple's build calls `parsePasswordRules` but never ships it, so reading a form threw on any page whose password field has a `passwordrules` attribute. That call is now guarded.
-- While a code is pending, the list offers pairing instead of failing silently.
-- Sign-ins that ask for the email alone first ("Continue", "Next", "Continuar", "Siguiente", "Iniciar sesión") now get the list. Apple read a lone email box as a search or sign-up form and never offered it.
-- Clicking a field that already has focus reopens the list after Esc, a scroll or a resize closed it.
-- Two code paths called `window.alert`, which does not exist in a service worker, and threw. They now open the popup.
-- Internal pages are recognised whatever scheme the browser gives them, not only `chrome:` and `edge:`.
+**Passkeys.** Passkey support depends on your browser and macOS. This fork hasn’t changed how passkeys work.
 
-**Verification codes**
-- The code list has an **×** that hides it on that page until you reload.
+## Build and install on Mac
 
-## Install
+This public fork of `jvallejoarguez/icloud-passwords-plus` is under review. Start with a test browser profile and a test account. You’ll need Git, Node.js 18 or later, iCloud Keychain and a browser where Apple’s iCloud Passwords extension already works.
 
-You need macOS with iCloud Keychain, a Chromium browser where Apple's extension already works, [Node.js](https://nodejs.org) 18 or later, and git.
+This repository does **not** contain Apple's code. `build.mjs` downloads the official extension from the Chrome Web Store, applies the changes in [`patches/`](patches/) and [`overlay/`](overlay/), and writes the result to `dist/`. The build keeps Apple's extension ID, so macOS's built-in password helper accepts it like the store version.
 
 ```bash
-npx github:jvallejoarguez/icloud-passwords-plus
-```
-
-This builds the extension into `~/Library/Application Support/iCloud Passwords+` and copies that path to your clipboard.
-
-1. Open your browser's extensions page (`brave://extensions`, `chrome://extensions`, …) and turn on **Developer mode**.
-2. Remove the Web Store **iCloud Passwords**. Both copies share one ID, so the browser won't load both.
-3. Click **Load unpacked**. The Library folder is hidden in the picker, so press ⌘⇧G, paste the path and press Return.
-4. Click the toolbar key and enter the code your Mac shows.
-
-### Update
-
-Unpacked extensions don't auto-update. Run the same command again, then click reload on the extensions page. That picks up the latest version of both this patch and Apple's extension. If Apple changes the code enough that the patch no longer applies, the build stops with a message and leaves your installed copy as it was. Please open an issue when that happens.
-
-### Build from a clone
-
-```bash
-git clone https://github.com/jvallejoarguez/icloud-passwords-plus.git
+git clone https://github.com/blksh3p/icloud-passwords-plus.git
 cd icloud-passwords-plus
 node build.mjs
 ```
 
-This builds into `dist` instead. To update, run `git pull && node build.mjs`.
+1. Once the build succeeds, open `chrome://extensions`, `brave://extensions` or `edge://extensions` and enable **Developer mode**.
+2. Remove the Web Store version of **iCloud Passwords** from the test profile. The two versions share an extension ID.
+3. Choose **Load unpacked** and select the `dist` folder in your cloned repository.
+4. Click the key icon in the toolbar and enter the pairing code shown on your Mac.
+
+**Updates are manual.** Review incoming changes, run `git pull --ff-only` and then `node build.mjs` in the repository folder. Click **Reload** on the extensions page.
+
+To switch back, remove the unpacked extension and reinstall Apple’s iCloud Passwords from the Chrome Web Store.
 
 ## Which browsers work
 
@@ -100,22 +63,22 @@ The agent bridge's `install` (below) also points the other installed browsers at
 Manual pairing stays unchanged. For an optional **Enter code from this Mac** button, install the separate local helper explicitly (requires Xcode Command Line Tools):
 
 ```bash
-node "$HOME/Library/Application Support/iCloud Passwords+/pairing/install.mjs"
+node "dist/pairing/install.mjs"
 ```
 
-For a build from a clone, use `node dist/pairing/install.mjs`. Reload the extension. In the Brave toolbar's pairing popup, click the button and review macOS’s Accessibility request for **iCloud Passwords+ Pairing Helper**. Once granted, click the popup button again. No web page, CLI or MCP tool triggers it. The helper looks only in the system Passwords helper’s single unminimized window. If none or more than one matches, pair manually. The code is used for the current challenge and is not placed in the popup, sent to a website, copied to the clipboard, or logged. The operating system permission can be revoked in **System Settings → Privacy & Security → Accessibility**.
+Reload the extension. In the Brave toolbar's pairing popup, click the button and review macOS’s Accessibility request for **iCloud Passwords+ Pairing Helper**. Once granted, click the popup button again. No web page, CLI or MCP tool triggers it. The helper looks only in the system Passwords helper’s single unminimized window. If none or more than one matches, pair manually. The code is used for the current challenge and is not placed in the popup, sent to a website, copied to the clipboard, or logged. The operating system permission can be revoked in **System Settings → Privacy & Security → Accessibility**.
 
 This is a convenience for the macOS pairing code, not for a website’s two-factor code. The optional helper is a separate per-user installation and never runs by default or on browser startup.
 
 ## AI agents (MCP and CLI)
 
-Agents such as Claude or Codex can sign you in with your saved logins, without ever seeing a password. The bridge is one dependency-free Node script inside the built extension:
+Agents such as Claude or Codex can sign you in with your saved logins, without receiving the password in the tool response. The bridge is one dependency-free Node script inside the built extension:
 
 ```bash
-node "$HOME/Library/Application Support/iCloud Passwords+/agent/icloud-passwords.mjs" install
+node "dist/agent/icloud-passwords.mjs" install
 ```
 
-From a clone it is `node dist/agent/icloud-passwords.mjs install`. That registers the bridge with every Chromium browser on the computer and prints the command to add the MCP server to each agent. Reload the extension afterwards. `uninstall` removes it.
+That registers the bridge with every Chromium browser on the computer and prints the command to add the MCP server to each agent. Reload the extension afterwards. `uninstall` removes it.
 
 | Tool | What it does |
 | --- | --- |
@@ -126,7 +89,7 @@ From a clone it is `node dist/agent/icloud-passwords.mjs install`. That register
 
 Each tool takes an optional `url` (or hostname) to pick the tab; the default is the active tab. Agents without MCP can call the same tools from a shell: `status`, `logins [url]`, `fill [url] [--username <name>] [--submit]`, `code [url]`.
 
-How it stays safe with no prompts:
+How requests work
 
 - The password goes from Apple's helper to the extension to the page, the same path as clicking a row in the popup. It is never sent to the bridge or the agent; replies carry usernames only.
 - The site is the tab's real address, not one the agent supplies, so a login is only filled on the site it was saved for.
